@@ -1,13 +1,26 @@
 name: Release
 
-# v1.2.3 の形のタグを push すると、配布用ZIPを作ってリリースに添付する。
+# CHANGELOG.md の一番上の版（## vX.Y.Z）がまだリリースされていなければ、
+# タグとリリースを作り、配布用ZIP（skillsheet-deepdive.zip）を添付する。
+# main への push、手動実行、v* タグの push のどれでも動く。
 on:
   push:
+    branches: [main]
+    paths:
+      - "skillsheet-deepdive/**"
+      - "CHANGELOG.md"
+      - "tools/build-zip.sh"
+      - ".github/workflows/release.yml"
     tags:
       - "v*"
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -15,24 +28,44 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build zip
-        run: bash tools/build-zip.sh
-
-      - name: Extract release notes from CHANGELOG
+      - name: Read version and notes from CHANGELOG
+        id: ver
         run: |
           python3 - <<'EOF'
           import os, re
-          tag = os.environ["GITHUB_REF_NAME"]
           text = open("CHANGELOG.md", encoding="utf-8").read()
-          m = re.search(rf"^## {re.escape(tag)}\b.*?$(.*?)(?=^## |\Z)", text, re.S | re.M)
-          notes = m.group(1).strip() if m else f"{tag} のリリースです。変更内容は CHANGELOG.md を見てください。"
+          m = re.search(r"^## (v\d+\.\d+\.\d+)\b.*?$(.*?)(?=^## |\Z)", text, re.S | re.M)
+          if not m:
+              raise SystemExit("CHANGELOG.md に '## vX.Y.Z' の見出しがありません")
+          version, notes = m.group(1), m.group(2).strip()
           open("release-notes.md", "w", encoding="utf-8").write(notes + "\n")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"version={version}\n")
+          print("version:", version)
           EOF
 
-      - name: Publish release
+      - name: Check whether already released
+        id: check
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/skillsheet-deepdive.zip \
-            --title "$GITHUB_REF_NAME" \
+          if gh release view "${{ steps.ver.outputs.version }}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "${{ steps.ver.outputs.version }} はリリース済みです。何もしません。"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build zip
+        if: steps.check.outputs.exists == 'false'
+        run: bash tools/build-zip.sh
+
+      - name: Publish release
+        if: steps.check.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.ver.outputs.version }}" dist/skillsheet-deepdive.zip \
+            --target "$GITHUB_SHA" \
+            --title "${{ steps.ver.outputs.version }}" \
             --notes-file release-notes.md

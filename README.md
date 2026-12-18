@@ -43,15 +43,11 @@ tools/build-zip.sh                配布用ZIPを作る
 
 ## リリースの手順（管理者向け）
 
-1. `skillsheet-deepdive/` 以下を修正し、[CHANGELOG.md](CHANGELOG.md) に変更内容を書きます。
-2. コミットして、バージョンのタグを付けて push します。
+1. `skillsheet-deepdive/` 以下を修正します。
+2. [CHANGELOG.md](CHANGELOG.md) の一番上に、新しい版の見出し（例：`## v1.1.0 - 2027-01-10`）と変更内容を書きます。
+3. main に push します。
 
-   ```sh
-   git tag v1.1.0
-   git push origin main --tags
-   ```
-
-3. GitHub Actions が `skillsheet-deepdive.zip` を作り、リリースに添付します。ファイル名は毎回同じなので、上のダウンロードリンクは自動で最新版を指します。
+GitHub Actions が CHANGELOG の一番上の版を読み、まだリリースされていなければ、タグとリリースを作って `skillsheet-deepdive.zip` を添付します（すでにある版なら何もしません）。タグを手で打つ必要はありません。ZIPのファイル名は毎回同じなので、上のダウンロードリンクは自動で最新版を指します。
 
 手元でZIPを作るときは `tools/build-zip.sh` を実行します（`dist/skillsheet-deepdive.zip` ができます）。
 
