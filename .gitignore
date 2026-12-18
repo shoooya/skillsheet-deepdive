@@ -1,0 +1,19 @@
+# 実データ（スキルシート・個人情報）をコミットしない
+*.xlsx
+*.xls
+*.csv
+*.docx
+*.pdf
+
+# ビルド成果物
+dist/
+*.zip
+*.skill
+
+# Python
+__pycache__/
+*.pyc
+
+# OS
+.DS_Store
+Thumbs.db

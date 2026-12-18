@@ -1,0 +1,38 @@
+name: Release
+
+# v1.2.3 の形のタグを push すると、配布用ZIPを作ってリリースに添付する。
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build zip
+        run: bash tools/build-zip.sh
+
+      - name: Extract release notes from CHANGELOG
+        run: |
+          python3 - <<'EOF'
+          import os, re
+          tag = os.environ["GITHUB_REF_NAME"]
+          text = open("CHANGELOG.md", encoding="utf-8").read()
+          m = re.search(rf"^## {re.escape(tag)}\b.*?$(.*?)(?=^## |\Z)", text, re.S | re.M)
+          notes = m.group(1).strip() if m else f"{tag} のリリースです。変更内容は CHANGELOG.md を見てください。"
+          open("release-notes.md", "w", encoding="utf-8").write(notes + "\n")
+          EOF
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/skillsheet-deepdive.zip \
+            --title "$GITHUB_REF_NAME" \
+            --notes-file release-notes.md
