@@ -17,3 +17,6 @@ __pycache__/
 # OS
 .DS_Store
 Thumbs.db
+
+# 空のテンプレートだけは含める
+!skillsheet-deepdive/assets/skillsheet-template.xlsx

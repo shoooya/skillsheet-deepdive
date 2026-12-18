@@ -2,8 +2,12 @@
 """SkillDBから出力したスキルシート(.xlsx)の読み書き。
 
 使い方:
+  python sheet_io.py check <input.xlsx>                       # SkillDB形式か判定（形式なら終了コード0）
   python sheet_io.py dump  <input.xlsx>                       # 内容をJSONで標準出力
   python sheet_io.py apply <input.xlsx> <updates.json> <out.xlsx>  # 更新を反映した新ファイルを作る
+
+SkillDB形式以外から作るときは、入力に空のテンプレート（../assets/skillsheet-template.xlsx）を渡し、
+全案件を "no": "new" で、氏名を "name" で渡す。
 
 元ファイルは書き換えない。書式（罫線・フォント・結合）は元ファイルのものをそのまま使い、値だけを入れ替える。
 SkillDBが自動計算する欄（経験スキル年数 D11、役割年数 D12、サマリシート全体）には触れない。
@@ -52,8 +56,27 @@ def split_summary(text):
     return "", t.strip()
 
 
+class NotSkillDB(Exception):
+    pass
+
+
+def check_format(wb):
+    """SkillDB形式（mainシートの15行目に案件表の見出し）かを確かめる。"""
+    if SHEET not in wb.sheetnames:
+        raise NotSkillDB(f"'{SHEET}' シートがありません")
+    ws = wb[SHEET]
+    head = clean(ws["D15"].value).strip()
+    phases = [clean(ws[f"{c}15"].value).strip() for c in PHASE_COLS]
+    if head != "業務概要" or phases != list(PHASE_COLS.values()):
+        raise NotSkillDB("15行目の見出しがSkillDB形式と一致しません")
+
+
 def read(path):
-    wb = openpyxl.load_workbook(path)
+    try:
+        wb = openpyxl.load_workbook(path)
+    except Exception as e:  # .xlsx として開けない
+        raise NotSkillDB(f".xlsx として開けません: {e}")
+    check_format(wb)
     ws = wb[SHEET]
     projects = []
     r = FIRST_ROW
@@ -125,6 +148,8 @@ def apply(src, updates_path, out):
             changes.append(f"{label}: 更新")
 
     setv("E2", today.strftime("%Y/%m/%d"), "作成日")
+    if "name" in up:
+        setv("D8", up["name"], "氏名")
     if "qualifications" in up:
         setv("D9", up["qualifications"], "資格")
     if "remarks" in up:
@@ -180,6 +205,14 @@ def apply(src, updates_path, out):
 
 
 if __name__ == "__main__":
+    try:
+        if len(sys.argv) == 3 and sys.argv[1] == "check":
+            read(sys.argv[2])
+            print("SkillDB形式です")
+            sys.exit(0)
+    except NotSkillDB as e:
+        print(f"SkillDB形式ではありません: {e}")
+        sys.exit(2)
     if len(sys.argv) >= 3 and sys.argv[1] == "dump":
         _, d = read(sys.argv[2])
         print(json.dumps(d, ensure_ascii=False, indent=1))

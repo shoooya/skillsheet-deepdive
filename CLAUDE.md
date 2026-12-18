@@ -4,7 +4,7 @@
 
 ## このリポジトリは何か
 
-Claude のスキル `skillsheet-deepdive` の正本と配布物。エンジニアがSkillDB出力のスキルシート(.xlsx)を渡すと、案件ごとに1問ずつ深掘りの質問をして、更新版の.xlsxとSkillDB手動反映メモを作る。利用者は社内のエンジニアで、多くは claude.ai（個人の無料アカウントを含む）にZIPをアップロードして使う。
+Claude のスキル `skillsheet-deepdive` の正本と配布物。エンジニアがスキルシート（SkillDB出力の.xlsxが最適。他のExcel・Word・PDF・テキストも可）を渡すと、案件ごとに1問ずつ深掘りの質問をして、更新版の.xlsxとSkillDB手動反映メモを作る。利用者は社内のエンジニアで、多くは claude.ai（個人の無料アカウントを含む）にZIPをアップロードして使う。
 
 ## 構成
 
@@ -14,9 +14,12 @@ skillsheet-deepdive/              スキル本体。配布ZIPにはこのフォ�
 ├── references/
 │   ├── sheet-format.md           シートの構造（セル・列・選択肢）と書き方のルール
 │   ├── question-guide.md         深掘り質問の選び方と選択肢の作り方
-│   └── strengthening-tips.md     スキルシートを強くするポイント集（出典つき）
+│   ├── strengthening-tips.md     スキルシートを強くするポイント集（出典つき）
+│   └── import-other-formats.md   SkillDB形式以外からの取り込みと振り分けルール
+├── assets/
+│   └── skillsheet-template.xlsx  空のSkillDB形式テンプレート（他形式から作るときの出力の土台）
 └── scripts/
-    └── sheet_io.py               .xlsx の dump / apply（openpyxl）
+    └── sheet_io.py               .xlsx の check / dump / apply（openpyxl）
 tools/build-zip.sh                配布ZIP（dist/skillsheet-deepdive.zip）を作る
 .github/workflows/release.yml     CHANGELOG の版でリリースを作り、ZIPを添付する
 CHANGELOG.md                      変更履歴。一番上の見出しがリリースの版番号になる
@@ -28,7 +31,9 @@ README.md                         利用者向けの説明だけ
 - **SKILL.md の description は200文字以内。** 超えると claude.ai でアップロードできない。`tools/build-zip.sh` が超過を検出して止まる。
 - **スキル名（name とフォルダ名）は変えない。** 変えると利用者全員が入れ直しになる（メジャー扱い）。
 - **個人や会社が特定できる情報を入れない。** 公開リポジトリ。例文は特定の人の経歴に由来しない一般的なものにする。氏名・顧客名・社内URL・実際のスキルシートの内容は書かない。
-- **実データの.xlsxをコミットしない。** `.gitignore` で除外している。テストには伏せたダミーのシートを手元で使う。
+- **実データの.xlsxをコミットしない。** `.gitignore` で除外している（例外は `assets/skillsheet-template.xlsx` だけ）。テストには伏せたダミーのシートを手元で使う。
+- **テンプレートに値を残さない。** `assets/skillsheet-template.xlsx` は見出しだけの空のシート。更新するときは、セルの値に加えてファイルのプロパティ（作成者・最終更新者）も空にする。
+- **出力の形式はSkillDB形式に固定。** 入力は何でも受け付けるが、出力はSkillDBに取り込めるxlsxだけにする（別の出力形式を足すならメジャーかマイナーかを判断する）。
 - **質問は1回に1問、選択肢中心。** 利用者の手間を減らすための基本方針なので崩さない。
 - **事実だけを書く方針を崩さない。** 本人の回答にないことを推測で補う・盛る指示は入れない。
 - **ZIPのファイル名は `skillsheet-deepdive.zip` 固定。** `releases/latest/download/skillsheet-deepdive.zip` が手順書に載っているため。
@@ -36,9 +41,11 @@ README.md                         利用者向けの説明だけ
 
 ## 変更後の確認
 
-1. `python3 skillsheet-deepdive/scripts/sheet_io.py dump <ダミー.xlsx>` が動くこと。
-2. `sheet_io.py apply` で既存案件の更新と新規案件（`"no": "new"`）の追加ができ、期間の月数・項番・並び順が正しいこと。
-3. `bash tools/build-zip.sh` が通り、ZIP の直下が `skillsheet-deepdive/SKILL.md` になっていること。
+1. `python3 skillsheet-deepdive/scripts/sheet_io.py check` が、SkillDB形式なら0、それ以外なら2を返すこと。
+2. `python3 skillsheet-deepdive/scripts/sheet_io.py dump <ダミー.xlsx>` が動くこと。
+3. テンプレートを土台に全案件を `"no": "new"` で `apply` すると、正しいSkillDB形式のxlsxができること。
+4. `sheet_io.py apply` で既存案件の更新と新規案件（`"no": "new"`）の追加ができ、期間の月数・項番・並び順が正しいこと。
+5. `bash tools/build-zip.sh` が通り、ZIP の直下が `skillsheet-deepdive/SKILL.md` になっていること。
 
 ## リリース
 
